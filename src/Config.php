@@ -92,7 +92,8 @@ final readonly class OAuth2Token
 
     /** @param float|null $expiresAt Unix time in seconds; null when the provider does not expire the token. */
     public function __construct(
-        #[\SensitiveParameter] public string $accessToken,
+        #[\SensitiveParameter]
+        public string $accessToken,
         public ?float $expiresAt = null,
     ) {}
 }
@@ -140,9 +141,11 @@ final class OAuth2RefreshTokenProvider implements OAuth2TokenProvider
      * @param (\Closure(string): void)|null $onRefreshTokenRotated
      */
     public function __construct(
-        #[\SensitiveParameter] private string $refreshToken,
+        #[\SensitiveParameter]
+        private string $refreshToken,
         private readonly ?string $clientId = null,
-        #[\SensitiveParameter] private readonly ?string $clientSecret = null,
+        #[\SensitiveParameter]
+        private readonly ?string $clientSecret = null,
         private readonly ?string $refreshUrl = null,
         private readonly ?\Closure $onRefreshTokenRotated = null,
     ) {
@@ -200,7 +203,8 @@ final readonly class OAuth2AuthorizationCodeTokens
 
     /** @param float $expiresAt Unix time in seconds. */
     public function __construct(
-        #[\SensitiveParameter] public string $accessToken,
+        #[\SensitiveParameter]
+        public string $accessToken,
         public float $expiresAt,
         public ?string $refreshToken = null,
     ) {}
