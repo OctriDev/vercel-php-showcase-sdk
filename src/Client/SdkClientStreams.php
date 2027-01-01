@@ -58,6 +58,8 @@ trait SdkClientStreams
                 'protocol_version' => 1.1,
                 // openStream() follows redirects itself.
                 'follow_location' => 0,
+                // PHP would hide that the last chunk is missing.
+                'auto_decode' => false,
             ],
         ]);
         $started = microtime(true);
@@ -141,17 +143,21 @@ trait SdkClientStreams
         if ($foreign) {
             $headers = self::withoutCredentialHeaders($headers);
         }
+        $headers = self::withDefaultHeaders($headers);
 
         ['resource' => $resource, 'status' => $statusCode, 'headers' => $responseHeaders]
             = self::openStream($upperMethod, $url, $headers, $bodyString, $cfg->timeoutSeconds);
 
+        $chunks = ($responseHeaders['transfer-encoding'] ?? '') === 'chunked'
+            ? self::decodeChunks($resource, $cfg->timeoutSeconds)
+            : self::readChunks($resource, $cfg->timeoutSeconds);
         try {
             if ($statusCode < 200 || $statusCode >= 300) {
-                $errorBody = stream_get_contents($resource);
+                $errorBody = implode('', iterator_to_array($chunks, false));
                 throw SdkHttpError::forStatus(
                     $statusCode,
                     self::statusText($statusCode),
-                    is_string($errorBody) ? $errorBody : '',
+                    $errorBody,
                     $responseHeaders,
                     self::findRequestId($responseHeaders),
                     $errors,
@@ -162,33 +168,27 @@ trait SdkClientStreams
             $answerType = $responseHeaders['content-type'] ?? '';
             $mediaType = strtolower(trim(explode(';', $answerType)[0]));
             if ($streamFormat === 'sse' && ($mediaType === 'application/json' || str_ends_with($mediaType, '+json'))) {
-                $answer = stream_get_contents($resource);
+                $answer = implode('', iterator_to_array($chunks, false));
                 throw new SdkResponseDecodeError(
                     "Expected an event stream, received {$answerType}",
                     $statusCode,
                     $responseHeaders,
-                    is_string($answer) ? $answer : '',
+                    $answer,
                     self::findRequestId($responseHeaders),
                 );
             }
 
             if ($streamFormat === 'chunked') {
-                while (!feof($resource)) {
-                    $chunk = fread($resource, 8192);
-                    if ($chunk === false) {
-                        throw new SdkNetworkError(new \RuntimeException('stream read failed'));
-                    }
-                    if ($chunk !== '') {
-                        $event = new SdkStreamEvent();
-                        $event->event = 'chunk';
-                        $event->data = $chunk;
-                        yield $event;
-                    }
+                foreach ($chunks as $chunk) {
+                    $event = new SdkStreamEvent();
+                    $event->event = 'chunk';
+                    $event->data = $chunk;
+                    yield $event;
                 }
                 return;
             }
             if ($streamFormat === 'ndjson') {
-                while (($line = fgets($resource)) !== false) {
+                foreach (self::sseLines($chunks) as $line) {
                     // Also drops the RS that starts a JSON text sequence record.
                     $line = trim($line, " \t\n\r\0\x0B\x1E");
                     if ($line !== '') {
@@ -201,7 +201,7 @@ trait SdkClientStreams
                 return;
             }
 
-            foreach (self::sseEvents(self::readChunks($resource, $cfg->timeoutSeconds)) as $event) {
+            foreach (self::sseEvents($chunks) as $event) {
                 // What came before an error would look like the whole answer.
                 if ($event->event === 'error' && !$declaresError) {
                     throw self::streamError($statusCode, $responseHeaders, $event->data);

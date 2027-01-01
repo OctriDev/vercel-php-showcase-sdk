@@ -183,4 +183,37 @@ trait SdkClientEvents
             }
         }
     }
+
+    /**
+     * Reads a response stream that was sent in chunks. One without its last
+     * chunk was cut, and would look like the whole answer.
+     *
+     * @param resource $resource
+     * @return \Generator<int, string, void, void>
+     */
+    private static function decodeChunks($resource, float $timeoutSeconds): \Generator
+    {
+        while (($line = fgets($resource)) !== false) {
+            $size = trim(explode(';', $line)[0]);
+            if ($size === '') {
+                // The line break behind a chunk.
+                continue;
+            }
+            $left = (int) hexdec($size);
+            if ($left === 0) {
+                return;
+            }
+            while ($left > 0 && !feof($resource)) {
+                $chunk = (string) fread($resource, min($left, 8192));
+                if (stream_get_meta_data($resource)['timed_out'] === true) {
+                    throw new SdkTimeoutError($timeoutSeconds);
+                }
+                $left -= strlen($chunk);
+                if ($chunk !== '') {
+                    yield $chunk;
+                }
+            }
+        }
+        throw new SdkNetworkError(new \RuntimeException('The connection closed before the end of the stream'));
+    }
 }

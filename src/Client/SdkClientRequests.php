@@ -129,6 +129,7 @@ trait SdkClientRequests
             if ($foreign) {
                 $headers = self::withoutCredentialHeaders($headers);
             }
+            $headers = self::withDefaultHeaders($headers);
             if ($idempotencyKey !== null) {
                 $headers = self::withHeaders($headers, [$idem->headerName => $idempotencyKey]);
             }

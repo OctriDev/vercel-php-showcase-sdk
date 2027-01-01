@@ -149,7 +149,7 @@ trait SdkClientBodies
             $body = self::normalizeJson($body);
         }
         if (str_starts_with(strtolower($contentType), 'multipart/form-data') && is_array($body)) {
-            $boundary = '----InterfacerFormBoundary' . bin2hex(random_bytes(12));
+            $boundary = 'octri-' . bin2hex(random_bytes(16));
             return [
                 self::encodeMultipart($body, $boundary),
                 'multipart/form-data; boundary=' . $boundary,
