@@ -60,7 +60,7 @@ High-level operation methods return the typed response body directly. The low-le
 
 ## Examples
 
-They use the `client` of the quickstart. A bare name such as `messages` stands for a value of your own.
+They use the `client` of the quickstart.
 
 ### Read a list
 
@@ -77,7 +77,7 @@ foreach ($client->aiGateway->listVirtualModelConfigsPaginated() as $item) {
 Each event arrives as it is sent. The timeout limits the wait for the first answer, not a pause between events.
 
 ```php
-foreach ($client->billing->listCharges(from: "2025-01-01T00:00:00.000Z", to: "2025-01-31T00:00:00.000Z") as $event) {
+foreach ($client->sandboxes->runSessionCommandStream(sessionId: "sbx_abc123", cmdId: "cmd_abc123", command: "npm") as $event) {
     var_dump($event);
 }
 ```
@@ -126,7 +126,7 @@ An argument you leave out is not sent, so the API keeps what it has, and `null` 
 ```php
 use OctridevVercel\RequestOptions;
 
-$client->dns->updateRecord(recordId: "rec_2qn7pzrx89yxy34vezpd31y9", requestOptions: new RequestOptions(nullFields: ['name']));
+$client->drains->update(id: "id-1", requestOptions: new RequestOptions(nullFields: ['projectIds']));
 ```
 
 ### Use a field the package does not know

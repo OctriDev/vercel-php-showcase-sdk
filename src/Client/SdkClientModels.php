@@ -52,9 +52,8 @@ trait SdkClientModels
         $closest = null;
         $fewest = null;
         // A variant no mapping row selects, such as one of two that share a
-        // tag value, is recognised by its shape. The first that loses the
-        // fewest fields of the payload wins, as hydration drops the ones a variant
-        // does not declare.
+        // tag value, is recognised by its shape. The first that knows the most
+        // fields of the payload wins, and of two equals the one that keeps the rest.
         foreach ($variants as $className) {
             if (in_array($className, $mapping, true)) {
                 continue;
@@ -66,7 +65,7 @@ trait SdkClientModels
                 continue;
             }
             $lost = self::lostFields($object, $candidate);
-            if ($lost === [0, 0]) {
+            if ($lost === [0, 0, 0]) {
                 return $candidate;
             }
             if ($fewest === null || $lost < $fewest) {
@@ -100,21 +99,23 @@ trait SdkClientModels
     }
 
     /**
-     * How many fields of a payload a candidate drops: those with a value, then
-     * those that are null. A null only decides between equals, since a model can
-     * know the field and still not write it back.
+     * How many fields of a payload a candidate does not declare, how many of them
+     * it drops, and how many it drops that are null. A null only decides between
+     * equals, since a model can know the field and still not write it back.
      *
-     * @return array{int, int}
+     * @return array{int, int, int}
      */
     private static function lostFields(object $source, object $candidate): array
     {
         $kept = json_decode((string) json_encode($candidate), true);
         if (!is_array($kept)) {
-            return [0, 0];
+            return [0, 0, 0];
         }
         $lost = array_diff_key(get_object_vars($source), $kept);
         $nulls = count(array_filter($lost, is_null(...)));
-        return [count($lost) - $nulls, $nulls];
+        $extra = get_object_vars($candidate)['additionalProperties'] ?? null;
+        $undeclared = is_array($extra) ? count(array_filter($extra, static fn(mixed $value): bool => $value !== null)) : 0;
+        return [count($lost) - $nulls + $undeclared, count($lost) - $nulls, $nulls];
     }
 
     /**

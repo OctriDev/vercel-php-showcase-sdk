@@ -53,6 +53,24 @@ trait SdkClientHeaders
     }
 
     /**
+     * Adds the API's fixed headers that no operation, auth or option set.
+     *
+     * @param list<string> $lines
+     * @return list<string>
+     */
+    private static function withDefaultHeaders(array $lines): array
+    {
+        $present = array_map(
+            static fn(string $line): string => strtolower(trim((string) strstr($line, ':', true))),
+            $lines,
+        );
+        if (!in_array("user-agent", $present, true)) {
+            $lines[] = "User-Agent: octridevvercel/0.0.1";
+        }
+        return $lines;
+    }
+
+    /**
      * Replaces same-named header lines, compared case-insensitively, with the
      * per-call values.
      *
